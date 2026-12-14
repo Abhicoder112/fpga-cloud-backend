@@ -1,0 +1,17 @@
+# Throwaway PostgreSQL for the integration tests. Data lives in tmpfs and disappears with the container.
+# Credentials here are for local testing ONLY.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: admin-test-only
+      POSTGRES_DB: fpga_cloud_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fpga_cloud_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

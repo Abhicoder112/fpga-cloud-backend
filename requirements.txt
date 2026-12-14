@@ -1,0 +1,12 @@
+# Runtime dependencies. Versions are exact pins of releases I know exist, but they
+# were NOT verified against PyPI (the build sandbox has no network). Run
+# `pip install -r requirements.txt && pip-audit` and bump patch versions as needed.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+gunicorn==23.0.0
+pydantic==2.10.4
+pydantic-settings==2.7.0
+SQLAlchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+PyJWT[crypto]==2.10.1
+httpx==0.28.1
