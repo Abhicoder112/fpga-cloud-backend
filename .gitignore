@@ -5,9 +5,3 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 reports/
-
-.env.*
-!.env.example
-
-.env.*
-!.env.example

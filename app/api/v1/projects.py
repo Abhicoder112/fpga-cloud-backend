@@ -4,11 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
 
-from app.api.deps import CurrentUser, DbDep
+from app.api.deps import AccessTokenDep, CurrentUser, SupabaseDep
 from app.api.pagination import PaginationDep
 from app.api.path_params import ProjectIdDep
 from app.api.responses import USER_AUTH_RESPONSES
-from app.repositories.projects import SqlProjectRepository
+from app.repositories.projects import SupabaseProjectRepository
 from app.repositories.rows import ProjectRow
 from app.schemas.common import ErrorResponse
 from app.schemas.project import ProjectCreate, ProjectOut, ProjectPage, ProjectUpdate
@@ -19,8 +19,8 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 _NOT_FOUND = {404: {"model": ErrorResponse, "description": "Project not found (missing, deleted or not yours)"}}
 
 
-def get_project_service(db: DbDep) -> ProjectService:
-    return ProjectService(db, SqlProjectRepository())
+def get_project_service(gateway: SupabaseDep) -> ProjectService:
+    return ProjectService(SupabaseProjectRepository(gateway))
 
 
 ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]
@@ -45,14 +45,14 @@ def to_project_out(row: ProjectRow) -> ProjectOut:
     summary="Create a project",
     responses={**USER_AUTH_RESPONSES, 422: {"model": ErrorResponse}},
 )
-async def create_project(user: CurrentUser, body: ProjectCreate, service: ProjectServiceDep) -> ProjectOut:
-    row = await service.create(owner_id=user.id, name=body.name, description=body.description)
+async def create_project(user: CurrentUser, token: AccessTokenDep, body: ProjectCreate, service: ProjectServiceDep) -> ProjectOut:
+    row = await service.create(token=token, name=body.name, description=body.description)
     return to_project_out(row)
 
 
 @router.get("", response_model=ProjectPage, summary="List your projects", responses=USER_AUTH_RESPONSES)
-async def list_projects(user: CurrentUser, page: PaginationDep, service: ProjectServiceDep) -> ProjectPage:
-    rows, total = await service.list(owner_id=user.id, limit=page.limit, offset=page.offset)
+async def list_projects(user: CurrentUser, token: AccessTokenDep, page: PaginationDep, service: ProjectServiceDep) -> ProjectPage:
+    rows, total = await service.list(token=token, owner_id=user.id, limit=page.limit, offset=page.offset)
     return ProjectPage(items=[to_project_out(r) for r in rows], total=total, limit=page.limit, offset=page.offset)
 
 
@@ -62,8 +62,8 @@ async def list_projects(user: CurrentUser, page: PaginationDep, service: Project
     summary="Get a project",
     responses={**USER_AUTH_RESPONSES, **_NOT_FOUND},
 )
-async def get_project(user: CurrentUser, project_id: ProjectIdDep, service: ProjectServiceDep) -> ProjectOut:
-    return to_project_out(await service.get(owner_id=user.id, public_id=project_id))
+async def get_project(user: CurrentUser, token: AccessTokenDep, project_id: ProjectIdDep, service: ProjectServiceDep) -> ProjectOut:
+    return to_project_out(await service.get(token=token, owner_id=user.id, public_id=project_id))
 
 
 @router.patch(
@@ -73,9 +73,9 @@ async def get_project(user: CurrentUser, project_id: ProjectIdDep, service: Proj
     responses={**USER_AUTH_RESPONSES, **_NOT_FOUND, 422: {"model": ErrorResponse}},
 )
 async def update_project(
-    user: CurrentUser, project_id: ProjectIdDep, body: ProjectUpdate, service: ProjectServiceDep
+    user: CurrentUser, token: AccessTokenDep, project_id: ProjectIdDep, body: ProjectUpdate, service: ProjectServiceDep
 ) -> ProjectOut:
-    row = await service.update(owner_id=user.id, public_id=project_id, changes=body.changes())
+    row = await service.update(token=token, owner_id=user.id, public_id=project_id, changes=body.changes())
     return to_project_out(row)
 
 
@@ -83,13 +83,10 @@ async def update_project(
     "/{project_id}",
     status_code=204,
     response_class=Response,
-    summary="Soft-delete a project",
-    description=(
-        "Marks the project deleted. The project and its devices disappear from every endpoint and "
-        "the devices' credentials stop working. Rows are retained; the Project ID is never reused."
-    ),
+    summary="Delete a project",
+    description="Deletes the project. Rejected by the database while rules such as active update jobs apply.",
     responses={**USER_AUTH_RESPONSES, **_NOT_FOUND},
 )
-async def delete_project(user: CurrentUser, project_id: ProjectIdDep, service: ProjectServiceDep) -> Response:
-    await service.delete(owner_id=user.id, public_id=project_id)
+async def delete_project(user: CurrentUser, token: AccessTokenDep, project_id: ProjectIdDep, service: ProjectServiceDep) -> Response:
+    await service.delete(token=token, owner_id=user.id, public_id=project_id)
     return Response(status_code=204)

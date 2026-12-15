@@ -48,6 +48,9 @@ class Settings(BaseSettings):
 
     # Supabase Auth
     supabase_url: str
+    # Public (publishable/anon) key. Safe to configure; RLS protects the data.
+    supabase_anon_key: SecretStr
+    supabase_request_timeout_seconds: float = Field(10.0, gt=0, le=60)
     supabase_jwks_url: str | None = None
     supabase_jwt_issuer: str | None = None
     supabase_jwt_audience: str = "authenticated"
@@ -59,7 +62,8 @@ class Settings(BaseSettings):
     jwks_fetch_timeout_seconds: float = Field(5.0, gt=0, le=30)
 
     # Database
-    database_url: SecretStr
+    # Unused since the move to the Supabase data API; kept optional so old env files still load.
+    database_url: SecretStr | None = None
     database_ssl_mode: Literal["disable", "require", "verify-full"] = "require"
     database_ssl_root_cert: str | None = None
     database_pool_size: int = Field(5, ge=1, le=50)
@@ -133,12 +137,6 @@ class Settings(BaseSettings):
                 )
 
         # Database
-        if not self.database_url.get_secret_value().startswith("postgresql+asyncpg://"):
-            raise ValueError("DATABASE_URL must start with postgresql+asyncpg://")
-        if production and self.database_ssl_mode == "disable":
-            raise ValueError("DATABASE_SSL_MODE=disable is not allowed in production")
-        if production and self.allow_privileged_db_role:
-            raise ValueError("ALLOW_PRIVILEGED_DB_ROLE is not allowed in production")
         return self
 
     # Derived values -----------------------------------------------------------

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.deps import DbDep
+from app.api.deps import SupabaseDep
 from app.constants import APP_VERSION
 from app.schemas.common import ErrorResponse
 from app.schemas.system import HealthOut, ReadyOut
@@ -23,6 +23,6 @@ async def health() -> HealthOut:
     summary="Readiness check (database reachable)",
     responses={503: {"model": ErrorResponse, "description": "Database unavailable"}},
 )
-async def ready(db: DbDep) -> ReadyOut:
-    await db.ping()
+async def ready(gateway: SupabaseDep) -> ReadyOut:
+    await gateway.ping()
     return ReadyOut(status="ready", database="ok", time=utcnow())

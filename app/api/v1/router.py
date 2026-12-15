@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.v1 import device_comm, devices, projects, system, users
+from app.api.v1 import projects, system, users
 
 api_router = APIRouter()
 api_router.include_router(users.router)
 api_router.include_router(system.router)
 api_router.include_router(projects.router)
-api_router.include_router(devices.project_router)
-api_router.include_router(device_comm.router)
-api_router.include_router(devices.router)
+# Phase 2 (not yet ported to Supabase): devices, device status, heartbeat, commands.

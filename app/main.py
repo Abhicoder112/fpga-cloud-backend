@@ -20,7 +20,7 @@ from app.api.v1.router import api_router
 from app.config import Settings, get_settings
 from app.constants import API_VERSION, APP_NAME, APP_VERSION
 from app.core.jwt_verifier import JWTVerifier, make_httpx_jwks_fetcher
-from app.db.session import Database
+from app.supabase.client import SupabaseGateway
 from app.errors import register_exception_handlers
 from app.logging_config import configure_logging
 from app.middleware import RequestContextMiddleware
@@ -54,28 +54,24 @@ def build_jwt_verifier(settings: Settings) -> JWTVerifier:
 def create_app(
     settings: Settings | None = None,
     *,
-    db: Database | None = None,
+    supabase: SupabaseGateway | None = None,
     jwt_verifier: JWTVerifier | None = None,
-    run_startup_checks: bool = True,
 ) -> FastAPI:
-    """Build the application. `db`, `jwt_verifier` and `run_startup_checks` exist so tests
+    """Build the application. `supabase` and `jwt_verifier` exist so tests
     can inject fakes; production code calls `create_app()` with no arguments."""
     settings = settings or get_settings()
     configure_logging(settings.log_level)
 
-    owns_database = db is None
-    database = db or Database(settings)  # creating the engine does not open a connection
+    owns_gateway = supabase is None
+    gateway = supabase or SupabaseGateway(settings)  # creating the client opens no connection
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        if run_startup_checks:
-            # Fail closed: wrong role, missing schema or unreachable DB stops the process.
-            await database.startup_checks()
         try:
             yield
         finally:
-            if owns_database:
-                await database.dispose()
+            if owns_gateway:
+                await gateway.aclose()
 
     docs = settings.enable_docs
     app = FastAPI(
@@ -88,7 +84,7 @@ def create_app(
         openapi_url="/openapi.json" if docs else None,
     )
     app.state.settings = settings
-    app.state.db = database
+    app.state.supabase = gateway
     app.state.jwt_verifier = jwt_verifier or build_jwt_verifier(settings)
 
     register_exception_handlers(app)
